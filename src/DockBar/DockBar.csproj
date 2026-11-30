@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- 트레이 아이콘(NotifyIcon)은 WPF에 없어서 WinForms 것을 빌려 쓴다. 외부 라이브러리 아님(.NET 기본 포함) -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>DockBar</AssemblyName>
+    <RootNamespace>DockBar</RootNamespace>
+    <ApplicationIcon>Assets\DockBar.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.2.0</Version>
+    <!-- WFAC010: "DPI 설정을 매니페스트 대신 WinForms API로 하라"는 경고. 이 앱은 WPF가 주인이고
+         WPF는 매니페스트로 DPI를 설정하는 것이 정석이라 무시한다. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms의 전역 using이 켜지면 Application, MessageBox 등이 WPF 것과 이름이 겹친다.
+         WinForms 타입은 TrayIcon.cs에서만 전체 이름으로 쓴다. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\DockBar.ico" />
+  </ItemGroup>
+
+</Project>

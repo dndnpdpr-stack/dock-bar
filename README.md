@@ -1,0 +1,147 @@
+# Dock Bar
+
+Windows 11용 가벼운 앱 독(Dock)입니다. 화면 가장자리에 자주 쓰는 앱 아이콘을 모아 두고, 클릭 한 번으로 실행합니다.
+
+C# / .NET 8 / WPF로 만들었고, 외부 라이브러리를 쓰지 않습니다. 배포 파일은 exe 하나(약 250KB)입니다.
+
+## 주요 기능
+
+- **앱 실행**: `.exe`, 바로가기(`.lnk`), 폴더, Store 앱(`shell:AppsFolder\...`)을 아이콘으로 표시하고 클릭하면 실행
+- **드래그 앤 드롭으로 추가**: 탐색기에서 파일·바로가기·폴더를 독에 끌어다 놓으면 놓은 자리에 추가
+- **자동 숨김**: 평소에는 숨어 있다가 마우스를 가장자리에 잠깐(기본 0.3초) 머물면 나타남. 그냥 지나가면 나타나지 않음
+- **위치 선택**: 모니터(1, 2, …) × 가장자리(위 / 아래 / 왼쪽 / 오른쪽)
+- **배경 투명도**: 0%(불투명)부터 100%(아이콘만 보임)까지
+- **방해하지 않는 창**: 항상 위에 표시되지만 작업 표시줄과 Alt+Tab에는 나타나지 않고, 독을 클릭해도 작업 중인 창의 포커스를 뺏지 않음
+- **중복 실행 방지**: 여러 번 실행해도 독은 하나만 뜸
+- **Windows 시작 시 자동 실행**: 관리자 권한 없이 `HKCU\...\Run`에 등록. exe 경로가 바뀌면 다음 실행 때 자동으로 고침
+- **다중 모니터 / 고DPI**: Per-Monitor V2. 배율이 다른 모니터로 옮겨도 아이콘이 흐려지지 않음
+
+## 설치
+
+### 요구 사항
+
+- Windows 10/11 (x64)
+- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) — 빌드하려면 .NET 8 SDK
+
+```powershell
+winget install Microsoft.DotNet.SDK.8
+```
+
+### 빌드와 배포
+
+```powershell
+# 단일 exe 만들기
+dotnet publish src/DockBar -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+
+# 고정 위치로 복사 (자동 시작 경로가 깨지지 않도록 항상 같은 곳에 둔다)
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\DockBar" | Out-Null
+Copy-Item publish\DockBar.exe "$env:LOCALAPPDATA\DockBar\DockBar.exe"
+
+# 실행
+& "$env:LOCALAPPDATA\DockBar\DockBar.exe"
+```
+
+처음 실행하면 기본 설정 파일이 만들어지고, 자동 시작이 등록됩니다.
+
+> 업데이트할 때는 실행 중인 독을 먼저 종료(우클릭 → 종료)한 뒤 exe를 덮어쓰세요.
+
+.NET 런타임이 없는 PC에 배포하려면 `--self-contained true`로 빌드하세요. exe가 약 70MB로 커집니다.
+
+### 개발 중 실행
+
+```powershell
+dotnet run --project src/DockBar
+```
+
+Debug 빌드는 자동 시작(Run 레지스트리)을 자동으로 바꾸지 않습니다. 개발 폴더 경로가 자동 시작에 등록되는 것을 막기 위해서입니다.
+
+## 사용법
+
+| 동작 | 방법 |
+|---|---|
+| 앱 실행 | 아이콘 클릭 |
+| 앱 추가 | 파일·바로가기·폴더를 독에 끌어다 놓기 (자동 숨김 상태라면 가장자리에서 잠깐 머물면 독이 나타남) |
+| 앱 제거 | 아이콘 우클릭 → `'이름' 독에서 제거` |
+| 위치 / 투명도 / 자동 숨김 | 독 우클릭 또는 트레이 아이콘 우클릭 메뉴 |
+| 이름·순서·인자 수정 | 메뉴 → 설정 파일 열기 → 저장 → 설정 다시 불러오기 |
+| 종료 | 메뉴 → 종료 |
+
+## 설정 파일
+
+위치: `%APPDATA%\DockBar\config.json`
+
+```jsonc
+{
+  "iconSize": 40,          // 아이콘 크기 (논리 px)
+  "autoStart": true,       // Windows 시작 시 자동 실행
+  "monitor": 1,            // 1 = 주 모니터, 2부터는 나머지 모니터를 왼쪽→오른쪽 순서로
+  "edge": "top",           // top | bottom | left | right
+  "autoHide": true,        // 자동 숨김
+  "showDelayMs": 300,      // 가장자리에 이만큼 머물면 나타남
+  "hideDelayMs": 700,      // 독을 벗어나고 이만큼 지나면 숨음
+  "transparency": 30,      // 배경 투명도 % (0 = 불투명, 100 = 아이콘만)
+  "items": [
+    { "name": "파일 탐색기", "path": "%WINDIR%\\explorer.exe" },
+    { "name": "계산기", "path": "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App" },
+    { "name": "Chrome", "path": "%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\Google Chrome.lnk" },
+    { "name": "프로젝트", "path": "D:\\myproject", "arguments": null }
+  ]
+}
+```
+
+- `//` 주석과 끝 쉼표를 써도 됩니다.
+- 경로에 `%LOCALAPPDATA%` 같은 환경 변수를 쓸 수 있습니다.
+- Store 앱의 ID는 PowerShell에서 `Get-StartApps`로 확인합니다. 시작 메뉴의 Store 앱은 드래그 앤 드롭으로 추가할 수 없으니, 이 방법으로 직접 넣어 주세요.
+- 형식이 틀리면 독은 빈 상태로 뜨고 오류를 알려 줍니다. 파일을 고친 뒤 `설정 다시 불러오기`를 누르세요.
+
+## 프로젝트 구조
+
+```
+src/DockBar/
+├─ App.xaml(.cs)              시작점: 중복 실행 확인 → 설정 읽기 → 자동 시작 갱신 → 독/트레이 표시, 메뉴 동작
+├─ MainWindow.xaml(.cs)       독 창: 아이콘 표시, 클릭 실행, 우클릭 메뉴, 창 스타일
+├─ MainWindow.Placement.cs    모니터·가장자리 위치
+├─ MainWindow.AutoHide.cs     자동 숨김
+├─ MainWindow.DragDrop.cs     드래그 앤 드롭으로 추가
+├─ MenuBuilder.cs             독 메뉴와 트레이 메뉴를 같은 항목으로 생성
+├─ TrayIcon.cs                알림 영역 아이콘
+├─ Models/DockItem.cs         설정 구조 (AppConfig, DockItem, DockEdge)
+├─ Services/
+│  ├─ ConfigService.cs        config.json 읽기/쓰기
+│  ├─ SingleInstance.cs       Mutex로 중복 실행 방지
+│  ├─ AutoStart.cs            Run 레지스트리 등록/해제
+│  ├─ DockPlacement.cs        모니터 선택, 위치·감지 영역 계산
+│  ├─ IconService.cs          셸 아이콘 추출 (IShellItemImageFactory)
+│  └─ Launcher.cs             앱 실행
+└─ Native/Win32.cs            P/Invoke 선언
+tools/
+├─ verify-mvp.ps1             기본 동작 자동 검증
+└─ verify-features.ps1        위치·투명도·자동 숨김·드래그 앤 드롭 자동 검증
+```
+
+코드에는 "왜 이렇게 했는지"를 한국어 주석으로 남겨 두었습니다. 자세한 요구사항과 단계별 계획은 [SPEC.md](SPEC.md)를 참고하세요.
+
+### 검증 스크립트
+
+```powershell
+pwsh -File tools\verify-features.ps1
+```
+
+> ⚠️ 검증 스크립트는 **실제 마우스 커서를 움직이고 클릭합니다** (약 1분). 실행하는 동안에는 PC를 사용하지 마세요. `config.json`은 테스트 중에 바뀌었다가 끝나면 원래대로 돌아옵니다.
+
+## 동작 원리 (요약)
+
+- **작업 표시줄 / Alt+Tab에서 숨김**: `WS_EX_TOOLWINDOW`
+- **포커스를 뺏지 않음**: `WS_EX_NOACTIVATE`와 `WM_MOUSEACTIVATE → MA_NOACTIVATE`. 우클릭 메뉴가 열려 있는 동안만 메뉴를 활성화해서, 바깥을 클릭하면 메뉴가 닫히게 함
+- **자동 숨김**: 창을 감추지 않고 완전히 투명하게 만든 뒤 `WS_EX_TRANSPARENT`로 클릭이 아래 창에 전달되게 함. 0.1초마다 커서 위치를 확인해 가장자리 감지 영역에 머무는지 판단
+- **중복 실행 방지**: 이름 있는 Mutex `Local\DockBar.SingleInstance`
+- **위치**: 모니터마다 배율이 달라도 맞도록 실제 픽셀 단위인 Win32 좌표(`SetWindowPos`)로 배치
+
+## 로드맵
+
+- [ ] 드래그로 아이콘 순서 바꾸기
+- [ ] 마우스를 올리면 아이콘 확대 애니메이션
+- [ ] 중복 실행 시 기존 독을 앞으로 가져오기
+- [ ] 실행 중인 앱 표시 (아이콘 아래 점)
+- [ ] 전체 화면 앱(게임, 영상)에서 자동 숨김
+- [ ] 설정 화면 UI
