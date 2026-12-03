@@ -64,6 +64,14 @@ internal static class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetCursorPos(out POINT point);
 
+    // ── 마우스 버튼 상태 ─────────────────────────────────────────
+    public const int VK_LBUTTON = 0x01;
+    public const int VK_RBUTTON = 0x02;
+
+    /// <summary>창이 입력을 받지 못하는 상황에서도 지금 버튼이 눌려 있는지 확인할 수 있다 (최상위 비트 = 눌림).</summary>
+    [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int vKey);
+
     // ── 포커스(포그라운드 창) ────────────────────────────────────
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();

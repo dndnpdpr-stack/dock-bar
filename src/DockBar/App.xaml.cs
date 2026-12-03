@@ -99,6 +99,13 @@ public partial class App : Application
 
     public void RemoveItem(DockItem item) => UpdateConfig(c => c.Items.Remove(item));
 
+    /// <summary>독 안에서 끌어서 순서 바꾸기.</summary>
+    public void MoveItem(DockItem item, int newIndex) => UpdateConfig(c =>
+    {
+        if (!c.Items.Remove(item)) return;
+        c.Items.Insert(Math.Clamp(newIndex, 0, c.Items.Count), item);
+    });
+
     /// <summary>파일 선택 창으로 추가. after(우클릭한 아이콘)가 있으면 그 뒤에, 없으면 맨 끝에.</summary>
     public void AddFilesFromDialog(DockItem? after)
     {

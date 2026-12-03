@@ -33,6 +33,7 @@ public partial class MainWindow : Window
         MouseRightButtonUp += OnRightClick;
         InitPlacement();
         InitDragDrop();
+        InitReorder();
     }
 
     /// <summary>설정 전체(위치·투명도·아이콘·자동 숨김)를 적용한다. 설정이 바뀔 때마다 호출.</summary>

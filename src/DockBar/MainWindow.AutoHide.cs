@@ -64,6 +64,7 @@ public partial class MainWindow
     private void OnAutoHideTick()
     {
         var now = DateTime.Now;
+        CheckReorderReleasedOutside();
 
         // 메뉴·선택 창이 열려 있을 때는 독을 다시 올리지 않는다. 올리면 독이 메뉴를 덮어 버린다.
         if (_isShown && _openMenu == null && !HoldVisible && now - _lastTopmost >= TopmostRefresh) EnsureTopmost();
@@ -77,7 +78,7 @@ public partial class MainWindow
         {
             // 메뉴·파일 선택 창이 열려 있거나 파일을 끌고 있는 중에는 숨지 않는다.
             bool keep = dock.Inflate((int)(KeepVisibleSlack * scale)).Contains(cursor)
-                        || _openMenu != null || _isDragOver || HoldVisible;
+                        || _openMenu != null || _isDragOver || HoldVisible || IsReordering;
             if (keep) { _leftAt = null; return; }
 
             _leftAt ??= now;
