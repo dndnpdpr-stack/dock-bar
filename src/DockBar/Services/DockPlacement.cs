@@ -46,17 +46,39 @@ internal static class DockPlacement
     }
 
     /// <summary>
-    /// 자동 숨김 상태에서 독을 불러내는 감지 영역: 독이 붙은 가장자리의, 독 길이만큼의 얇은 띠.
-    /// 화면 끝까지 마우스를 밀어붙이면 들어오도록 작업 영역의 맨 끝에서부터 잡는다.
+    /// 자동 숨김 상태에서 독을 불러내는 감지 영역 2개 (독이 붙은 가장자리, 독 길이 + 좌우 여유만큼).
+    ///  ① 작업 영역 끝의 띠 : 독이 실제로 나타나는 자리
+    ///  ② 모니터 맨 끝의 띠 : 마우스를 화면 끝까지 밀어붙였을 때.
+    /// 작업 표시줄이 같은 쪽에 있으면 ①과 ② 사이가 작업 표시줄인데, 그 가운데(작업 표시줄 아이콘 위)는
+    /// 일부러 비워 둔다. 작업 표시줄 아이콘을 누르려다 독이 튀어나오지 않게.
+    /// (작업 표시줄이 없는 쪽이면 ①과 ②가 겹쳐서 하나의 띠가 된다)
     /// </summary>
-    public static Win32.RECT HotZone(System.Drawing.Rectangle work, DockEdge edge, Win32.RECT dock, int thickness)
+    public static Win32.RECT[] HotZones(System.Drawing.Rectangle work, System.Drawing.Rectangle bounds,
+        DockEdge edge, Win32.RECT dock, int thickness, int sideSlack)
     {
+        int l = dock.Left - sideSlack, r = dock.Right + sideSlack, t = dock.Top - sideSlack, b = dock.Bottom + sideSlack;
         return edge switch
         {
-            DockEdge.Bottom => new() { Left = dock.Left, Right = dock.Right, Top = work.Bottom - thickness, Bottom = work.Bottom },
-            DockEdge.Left => new() { Left = work.Left, Right = work.Left + thickness, Top = dock.Top, Bottom = dock.Bottom },
-            DockEdge.Right => new() { Left = work.Right - thickness, Right = work.Right, Top = dock.Top, Bottom = dock.Bottom },
-            _ => new() { Left = dock.Left, Right = dock.Right, Top = work.Top, Bottom = work.Top + thickness },
+            DockEdge.Bottom => new Win32.RECT[]
+            {
+                new() { Left = l, Right = r, Top = work.Bottom - thickness, Bottom = work.Bottom },
+                new() { Left = l, Right = r, Top = bounds.Bottom - thickness, Bottom = bounds.Bottom },
+            },
+            DockEdge.Left => new Win32.RECT[]
+            {
+                new() { Left = work.Left, Right = work.Left + thickness, Top = t, Bottom = b },
+                new() { Left = bounds.Left, Right = bounds.Left + thickness, Top = t, Bottom = b },
+            },
+            DockEdge.Right => new Win32.RECT[]
+            {
+                new() { Left = work.Right - thickness, Right = work.Right, Top = t, Bottom = b },
+                new() { Left = bounds.Right - thickness, Right = bounds.Right, Top = t, Bottom = b },
+            },
+            _ => new Win32.RECT[]
+            {
+                new() { Left = l, Right = r, Top = work.Top, Bottom = work.Top + thickness },
+                new() { Left = l, Right = r, Top = bounds.Top, Bottom = bounds.Top + thickness },
+            },
         };
     }
 }

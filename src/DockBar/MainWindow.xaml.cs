@@ -88,7 +88,35 @@ public partial class MainWindow : Window
         int pixelSize = (int)Math.Ceiling(_config.IconSize * dpiScale);
 
         foreach (var item in _config.Items)
-            ItemsPanel.Children.Add(CreateButton(item, _config.IconSize, pixelSize));
+            ItemsPanel.Children.Add(item.Separator
+                ? CreateSeparator(item, _config.IconSize)
+                : CreateButton(item, _config.IconSize, pixelSize));
+    }
+
+    /// <summary>
+    /// 아이콘 묶음 사이의 구분선. 눈에 보이는 선은 1px이지만, 우클릭으로 제거할 수 있게
+    /// 투명한 배경으로 마우스가 잡히는 폭(12px)을 넉넉히 둔다.
+    /// </summary>
+    private FrameworkElement CreateSeparator(DockItem item, int iconSize)
+    {
+        double length = iconSize * 0.7;
+        var line = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)),
+            Width = IsVertical ? length : 1,
+            Height = IsVertical ? 1 : length,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        return new Border
+        {
+            Background = Brushes.Transparent, // 투명이라도 배경이 있어야 마우스 우클릭을 받는다
+            Width = IsVertical ? double.NaN : 12,
+            Height = IsVertical ? 12 : double.NaN,
+            Margin = IsVertical ? new Thickness(0, 2, 0, 2) : new Thickness(2, 0, 2, 0),
+            Child = line,
+            Tag = item,
+        };
     }
 
     private Button CreateButton(DockItem item, int iconSize, int pixelSize)
@@ -148,17 +176,16 @@ public partial class MainWindow : Window
 
     private void OnRightClick(object sender, MouseButtonEventArgs e)
     {
-        // 아이콘 위에서 눌렀으면 그 항목의 "제거" 메뉴도 보여준다.
+        // 아이콘(또는 구분선) 위에서 눌렀으면 그 항목의 "제거" 메뉴도 보여준다.
         DockItem? target = null;
         for (var d = e.OriginalSource as DependencyObject; d != null; d = VisualTreeHelper.GetParent(d))
         {
-            if (d is Button { Tag: DockItem item }) { target = item; break; }
+            if (d is FrameworkElement { Tag: DockItem item }) { target = item; break; }
         }
 
         // 모니터 목록 등이 바뀔 수 있어서 메뉴는 열 때마다 새로 만든다.
         var menu = MenuBuilder.BuildWpfMenu(target);
-        menu.PlacementTarget = this;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        PlaceMenuOutsideDock(menu, e.GetPosition(this));
 
         // 왜 메뉴를 활성화하나:
         // WPF 메뉴는 "마우스 캡처"로 바깥 클릭을 감지해 닫히는데, Windows는 비활성 프로그램의 캡처에는
@@ -188,6 +215,41 @@ public partial class MainWindow : Window
         _openMenu = menu;
         menu.IsOpen = true;
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// 메뉴를 독과 겹치지 않게 독 바깥쪽(화면 안쪽 방향)에, 우클릭한 지점에 맞춰 연다.
+    /// 왜: 독은 "항상 위"라서 메뉴가 독과 겹치면 겹친 부분이 독 뒤에 가려지고,
+    /// 그 위치의 마우스 입력이 메뉴가 아니라 독으로 가서 메뉴가 "바깥 클릭"으로 판단해 닫혀 버렸다.
+    /// (화면 밖으로 나가면 WPF가 알아서 반대쪽으로 뒤집는다)
+    /// </summary>
+    private void PlaceMenuOutsideDock(ContextMenu menu, Point click)
+    {
+        const double gap = 4;
+        menu.PlacementTarget = this;
+        switch (_config.Edge)
+        {
+            case DockEdge.Bottom:
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+                menu.HorizontalOffset = click.X;
+                menu.VerticalOffset = -gap;
+                break;
+            case DockEdge.Left:
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Right;
+                menu.HorizontalOffset = gap;
+                menu.VerticalOffset = click.Y;
+                break;
+            case DockEdge.Right:
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Left;
+                menu.HorizontalOffset = -gap;
+                menu.VerticalOffset = click.Y;
+                break;
+            default: // Top
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.HorizontalOffset = click.X;
+                menu.VerticalOffset = gap;
+                break;
+        }
     }
 
     // ── 창 스타일 ───────────────────────────────────────────────

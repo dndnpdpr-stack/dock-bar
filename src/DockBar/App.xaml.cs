@@ -99,6 +99,54 @@ public partial class App : Application
 
     public void RemoveItem(DockItem item) => UpdateConfig(c => c.Items.Remove(item));
 
+    /// <summary>파일 선택 창으로 추가. after(우클릭한 아이콘)가 있으면 그 뒤에, 없으면 맨 끝에.</summary>
+    public void AddFilesFromDialog(DockItem? after)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "독에 추가할 프로그램 / 파일 선택",
+            Filter = "프로그램 및 바로가기 (*.exe;*.lnk;*.url;*.bat;*.cmd)|*.exe;*.lnk;*.url;*.bat;*.cmd|모든 파일 (*.*)|*.*",
+            Multiselect = true,
+            // false여야 .lnk를 골랐을 때 대상 exe가 아니라 바로가기 자체가 등록된다
+            // (바로가기에 들어 있는 인자·작업 폴더·아이콘이 그대로 유지됨)
+            DereferenceLinks = false,
+            // 설치된 앱의 바로가기가 모여 있는 시작 메뉴 폴더에서 시작
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
+        };
+        if (ShowDialogOverDock(() => dialog.ShowDialog(_dock!)) == true)
+            AddItems(dialog.FileNames, InsertIndexAfter(after));
+    }
+
+    /// <summary>폴더 선택 창으로 추가.</summary>
+    public void AddFoldersFromDialog(DockItem? after)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "독에 추가할 폴더 선택",
+            Multiselect = true,
+        };
+        if (ShowDialogOverDock(() => dialog.ShowDialog(_dock!)) == true)
+            AddItems(dialog.FolderNames, InsertIndexAfter(after));
+    }
+
+    /// <summary>구분선 추가. after(우클릭한 항목)가 있으면 그 뒤에, 없으면 맨 끝에.</summary>
+    public void AddSeparator(DockItem? after)
+    {
+        int index = InsertIndexAfter(after);
+        UpdateConfig(c => c.Items.Insert(index, new DockItem { Name = "구분선", Separator = true }));
+    }
+
+    private int InsertIndexAfter(DockItem? after) =>
+        after != null && Config.Items.IndexOf(after) is int i and >= 0 ? i + 1 : Config.Items.Count;
+
+    /// <summary>선택 창이 열려 있는 동안 독이 자동 숨김으로 사라지지 않게 붙잡아 둔다.</summary>
+    private bool? ShowDialogOverDock(Func<bool?> show)
+    {
+        if (_dock != null) _dock.HoldVisible = true;
+        try { return show(); }
+        finally { if (_dock != null) _dock.HoldVisible = false; }
+    }
+
     /// <summary>끌어다 놓은 파일들을 index 위치에 추가. 이미 있는 경로는 건너뛴다.</summary>
     public void AddItems(IEnumerable<string> paths, int index)
     {

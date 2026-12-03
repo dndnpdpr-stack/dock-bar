@@ -43,10 +43,11 @@ public partial class MainWindow
         e.Handled = true;
     }
 
-    /// <summary>놓은 지점보다 중심이 뒤에 있는 첫 아이콘 앞에 넣는다.</summary>
+    /// <summary>놓은 지점보다 중심이 뒤에 있는 첫 항목(아이콘·구분선) 앞에 넣는다.</summary>
     private int GetInsertIndex(Point drop)
     {
-        var buttons = ItemsPanel.Children.OfType<Button>().ToList();
+        // 구분선도 설정의 Items 안에 같이 들어 있으므로 같이 세야 위치가 맞는다.
+        var buttons = ItemsPanel.Children.OfType<FrameworkElement>().Where(c => c.Tag is Models.DockItem).ToList();
         for (int i = 0; i < buttons.Count; i++)
         {
             var b = buttons[i];

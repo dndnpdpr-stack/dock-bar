@@ -25,6 +25,8 @@ internal static class ConfigService
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         // DockEdge를 숫자(0,1..)가 아니라 "top" 같은 글자로 저장/읽기
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        // "arguments": null 처럼 값이 없는 항목은 파일에 쓰지 않는다 (파일을 짧고 읽기 쉽게)
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     /// <summary>설정을 읽는다. 파일이 없으면 기본 설정을 만들어 저장한 뒤 돌려준다.</summary>

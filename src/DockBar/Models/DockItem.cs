@@ -19,6 +19,13 @@ public class DockItem
 
     /// <summary>실행 인자 (선택).</summary>
     public string? Arguments { get; set; }
+
+    /// <summary>
+    /// true면 앱이 아니라 아이콘 사이의 구분선. 예: 오피스 | 개발 | 도구 처럼 묶어서 보기 위해.
+    /// 설정 파일에는 구분선일 때만 기록된다.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Separator { get; set; }
 }
 
 /// <summary>독이 붙는 화면 가장자리.</summary>

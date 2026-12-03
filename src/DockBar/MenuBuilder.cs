@@ -26,11 +26,21 @@ internal static class MenuBuilder
         var cfg = app.Config;
         var list = new List<Entry?>();
 
+        // 앱 추가 (아이콘에서 우클릭했으면 그 아이콘 뒤에 들어간다)
+        list.Add(new Entry("파일 추가…", () => app.AddFilesFromDialog(target)));
+        list.Add(new Entry("폴더 추가…", () => app.AddFoldersFromDialog(target)));
+        list.Add(new Entry("구분선 추가", () => app.AddSeparator(target)));
         if (target != null)
+            list.Add(new Entry(target.Separator ? "이 구분선 제거" : $"'{target.Name}' 독에서 제거", () => app.RemoveItem(target)));
+        // 어디서 우클릭하든(테두리·트레이 포함) 쓸 수 있는 제거 목록
+        if (cfg.Items.Count > 0)
         {
-            list.Add(new Entry($"'{target.Name}' 독에서 제거", () => app.RemoveItem(target)));
-            list.Add(null);
+            var remove = cfg.Items
+                .Select(item => (Entry?)new Entry(DisplayName(item), () => app.RemoveItem(item)))
+                .ToList();
+            list.Add(new Entry("제거", Children: remove));
         }
+        list.Add(null);
 
         // 위치: 모니터 + 가장자리
         var position = new List<Entry?>();
@@ -64,6 +74,21 @@ internal static class MenuBuilder
         list.Add(null);
         list.Add(new Entry("종료", app.Quit));
         return list;
+    }
+
+    /// <summary>제거 목록에 보일 이름. 구분선은 앞뒤 앱 이름을 붙여 어느 구분선인지 알 수 있게.</summary>
+    private static string DisplayName(DockItem item)
+    {
+        if (!item.Separator)
+            return string.IsNullOrWhiteSpace(item.Name) ? item.Path : item.Name;
+
+        var items = App.Current.Config.Items;
+        int i = items.IndexOf(item);
+        string before = i > 0 ? DisplayNameOrDash(items[i - 1]) : "처음";
+        string after = i < items.Count - 1 ? DisplayNameOrDash(items[i + 1]) : "끝";
+        return $"── 구분선 ({before} | {after})";
+
+        static string DisplayNameOrDash(DockItem x) => x.Separator ? "구분선" : x.Name;
     }
 
     // ── WPF (독 우클릭) ─────────────────────────────────────────
