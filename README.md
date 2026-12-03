@@ -27,25 +27,40 @@ C# / .NET 8 / WPF로 만들었고, 외부 라이브러리를 쓰지 않습니다
 winget install Microsoft.DotNet.SDK.8
 ```
 
-### 빌드와 배포
+### 빌드와 설치 (빌드 스크립트)
 
 ```powershell
-# 단일 exe 만들기
-dotnet publish src/DockBar -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
-
-# 고정 위치로 복사 (자동 시작 경로가 깨지지 않도록 항상 같은 곳에 둔다)
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\DockBar" | Out-Null
-Copy-Item publish\DockBar.exe "$env:LOCALAPPDATA\DockBar\DockBar.exe"
-
-# 실행
-& "$env:LOCALAPPDATA\DockBar\DockBar.exe"
+.\build.ps1 -Install    # 빌드 → 실행 중인 독 종료 → %LOCALAPPDATA%\DockBar 에 복사 → 다시 실행
+.\build.ps1             # 가벼운 exe만 빌드 (dist\)
+.\build.ps1 -All        # 공유용: 가벼운 exe + 런타임 포함 exe (dist\)
 ```
+
+| 결과물 (`dist\`) | 크기 | 실행 조건 |
+|---|---|---|
+| `DockBar-v<버전>-win-x64.exe` | 약 250KB | .NET 8 Desktop Runtime 필요 |
+| `DockBar-v<버전>-win-x64-standalone.exe` | 약 70MB | 설치 없이 실행 |
+
+- PowerShell 실행 정책 때문에 `.ps1`이 막히면 `build.cmd`를 쓰세요(인자 동일, 예: `build.cmd -Install`).
+- 버전은 `src/DockBar/DockBar.csproj`의 `<Version>`에서 읽습니다.
+- `-Install`은 설정 파일(`%APPDATA%\DockBar\config.json`)을 건드리지 않습니다.
 
 처음 실행하면 기본 설정 파일이 만들어지고, 자동 시작이 등록됩니다.
 
-> 업데이트할 때는 실행 중인 독을 먼저 종료(우클릭 → 종료)한 뒤 exe를 덮어쓰세요.
+### 다른 사람에게 공유하기
 
-.NET 런타임이 없는 PC에 배포하려면 `--self-contained true`로 빌드하세요. exe가 약 70MB로 커집니다.
+`.\build.ps1 -All`을 실행하면 `dist\`에 공유용 zip이 만들어집니다. 상대 PC에 .NET 8이 없으면 `-standalone.zip`을 주세요.
+
+```
+DockBar-v<버전>-win-x64[-standalone].zip
+├─ DockBar.exe
+├─ install.cmd      %LOCALAPPDATA%\DockBar 에 복사하고 실행 (업데이트도 같은 방법)
+├─ uninstall.cmd    독 종료, 자동 시작 해제, 프로그램 삭제 (설정은 남김)
+└─ README.txt       설치·사용 안내
+```
+
+받은 사람은 **압축을 푼 뒤 `install.cmd`를 더블클릭**하면 됩니다. 서명이 없는 프로그램이라 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다.
+
+zip에 들어가는 설치 파일은 `packaging\`에 있습니다. `.cmd` 파일은 첫 줄의 `@chcp 65001`을 지우거나 옮기지 마세요. 한글 메시지가 깨지고 줄이 잘못 읽힙니다.
 
 ### 개발 중 실행
 
@@ -119,6 +134,8 @@ src/DockBar/
 │  ├─ IconService.cs          셸 아이콘 추출 (IShellItemImageFactory)
 │  └─ Launcher.cs             앱 실행
 └─ Native/Win32.cs            P/Invoke 선언
+build.ps1 / build.cmd          빌드·설치·zip 패키징 스크립트
+packaging/                     공유용 zip에 들어가는 install.cmd, uninstall.cmd, README.txt
 tools/
 ├─ verify-mvp.ps1             기본 동작 자동 검증
 └─ verify-features.ps1        위치·투명도·자동 숨김·드래그 앤 드롭 자동 검증
