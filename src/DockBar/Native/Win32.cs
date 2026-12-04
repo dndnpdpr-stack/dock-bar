@@ -5,7 +5,7 @@ namespace DockBar.Native;
 /// <summary>
 /// Win32 API 선언 모음. WPF만으로는 안 되는 것(창 확장 스타일, 셸 아이콘)을 여기서 직접 호출한다.
 /// </summary>
-internal static class Win32
+internal static partial class Win32
 {
     // ── 창 스타일 ────────────────────────────────────────────────
     public const int GWL_EXSTYLE = -20;

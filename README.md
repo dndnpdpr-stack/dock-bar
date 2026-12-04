@@ -12,7 +12,8 @@ C# / .NET 8 / WPF로 만들었고, 외부 라이브러리를 쓰지 않습니다
 - **위치 선택**: 모니터(1, 2, …) × 가장자리(위 / 아래 / 왼쪽 / 오른쪽)
 - **배경 투명도**: 0%(불투명)부터 100%(아이콘만 보임)까지
 - **방해하지 않는 창**: 항상 위에 표시되지만 작업 표시줄과 Alt+Tab에는 나타나지 않고, 독을 클릭해도 작업 중인 창의 포커스를 뺏지 않음
-- **중복 실행 방지**: 여러 번 실행해도 독은 하나만 뜸
+- **중복 실행 방지**: 여러 번 실행해도 독은 하나만 뜸. 다시 실행하면 기존 독이 앞으로 나와 테두리를 반짝임
+- **실행 중 표시**: 실행 중인 앱은 아이콘 아래에 점 (exe·바로가기·Office MSI 바로가기·Store 앱. 파일 탐색기는 탐색기 창이 열려 있을 때만)
 - **Windows 시작 시 자동 실행**: 관리자 권한 없이 `HKCU\...\Run`에 등록. exe 경로가 바뀌면 다음 실행 때 자동으로 고침
 - **다중 모니터 / 고DPI**: Per-Monitor V2. 배율이 다른 모니터로 옮겨도 아이콘이 흐려지지 않음
 
@@ -123,6 +124,7 @@ src/DockBar/
 ├─ MainWindow.AutoHide.cs     자동 숨김
 ├─ MainWindow.DragDrop.cs     드래그 앤 드롭으로 추가
 ├─ MainWindow.Reorder.cs      독 안에서 끌어 순서 바꾸기
+├─ MainWindow.Running.cs      실행 중 표시(점)
 ├─ MenuBuilder.cs             독 메뉴와 트레이 메뉴를 같은 항목으로 생성
 ├─ TrayIcon.cs                알림 영역 아이콘
 ├─ Models/DockItem.cs         설정 구조 (AppConfig, DockItem, DockEdge)
@@ -132,8 +134,11 @@ src/DockBar/
 │  ├─ AutoStart.cs            Run 레지스트리 등록/해제
 │  ├─ DockPlacement.cs        모니터 선택, 위치·감지 영역 계산
 │  ├─ IconService.cs          셸 아이콘 추출 (IShellItemImageFactory)
-│  └─ Launcher.cs             앱 실행
-└─ Native/Win32.cs            P/Invoke 선언
+│  ├─ Launcher.cs             앱 실행
+│  └─ RunningAppTracker.cs    실행 중인 앱 찾기
+└─ Native/
+   ├─ Win32.cs                P/Invoke 선언 (창, 아이콘)
+   └─ Win32.Process.cs        P/Invoke 선언 (프로세스, Store 앱 ID, 바로가기 해석)
 build.ps1 / build.cmd          빌드·설치·zip 패키징 스크립트
 packaging/                     공유용 zip에 들어가는 install.cmd, uninstall.cmd, README.txt
 tools/
@@ -157,14 +162,15 @@ pwsh -File tools\verify-features.ps1
 - **포커스를 뺏지 않음**: `WS_EX_NOACTIVATE`와 `WM_MOUSEACTIVATE → MA_NOACTIVATE`. 우클릭 메뉴가 열려 있는 동안만 메뉴를 활성화해서, 바깥을 클릭하면 메뉴가 닫히게 함
 - **자동 숨김**: 창을 감추지 않고 완전히 투명하게 만든 뒤 `WS_EX_TRANSPARENT`로 클릭이 아래 창에 전달되게 함. 0.1초마다 커서 위치를 확인해 가장자리 감지 영역에 머무는지 판단. 감지 영역은 작업 영역 끝과 모니터 맨 끝 두 곳이라, 작업 표시줄과 같은 쪽에 두어도 마우스를 화면 끝까지 내리면 나타남
 - **항상 위 유지**: WPF의 숨은 소유자 창을 쓰지 않음(`ShowInTaskbar=True` + `WS_EX_TOOLWINDOW`). 독이 나타날 때와 보이는 동안 1초마다 `HWND_TOPMOST`를 다시 지정
-- **중복 실행 방지**: 이름 있는 Mutex `Local\DockBar.SingleInstance`
+- **중복 실행 방지**: 이름 있는 Mutex `Local\DockBar.SingleInstance`. 나중에 실행된 쪽은 이름 있는 이벤트 `Local\DockBar.Activate`로 기존 독을 불러내고 종료
+- **실행 중 표시**: 독이 보이는 동안만 1.5초마다 프로세스 경로(`QueryFullProcessImageName`)와 Store 앱 ID(`GetApplicationUserModelId`)를 비교. MSI 광고 바로가기는 `MsiGetShortcutTarget`으로 실제 exe를 찾음. 런처(.bat 등)가 실제 프로그램을 띄우는 경우는 감지하지 못함
 - **위치**: 모니터마다 배율이 달라도 맞도록 실제 픽셀 단위인 Win32 좌표(`SetWindowPos`)로 배치
 
 ## 로드맵
 
 - [x] 드래그로 아이콘 순서 바꾸기
 - [ ] 마우스를 올리면 아이콘 확대 애니메이션
-- [ ] 중복 실행 시 기존 독을 앞으로 가져오기
-- [ ] 실행 중인 앱 표시 (아이콘 아래 점)
+- [x] 중복 실행 시 기존 독을 앞으로 가져오기
+- [x] 실행 중인 앱 표시 (아이콘 아래 점)
 - [ ] 전체 화면 앱(게임, 영상)에서 자동 숨김
 - [ ] 설정 화면 UI

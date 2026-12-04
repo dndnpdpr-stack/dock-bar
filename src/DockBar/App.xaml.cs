@@ -25,17 +25,19 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // ① 중복 실행 방지: 이미 독이 떠 있으면 아무것도 만들지 않고 즉시 종료.
+        // ① 중복 실행 방지: 이미 독이 떠 있으면 그 독을 앞으로 불러내고, 이쪽은 아무것도 만들지 않고 종료.
         _singleInstance = new SingleInstance();
         if (!_singleInstance.IsFirst)
         {
+            SingleInstance.NotifyFirstInstance();
             Shutdown();
             return;
         }
 
         // 예상 못한 예외로 독이 통째로 사라지지 않도록 UI 스레드 예외는 알리고 계속 실행.
         DispatcherUnhandledException += (_, args) =>
-        {            ShowError("예상하지 못한 오류가 발생했습니다.", args.Exception);
+        {
+            ShowError("예상하지 못한 오류가 발생했습니다.", args.Exception);
             args.Handled = true;
         };
 
@@ -51,6 +53,9 @@ public partial class App : Application
         _dock.Show();
 
         _tray = new TrayIcon();
+
+        // ⑤ exe를 또 실행하면(바탕화면 바로가기 등) 이 독을 앞으로 불러낸다
+        _singleInstance.ListenForActivation(() => Dispatcher.BeginInvoke(() => _dock?.Reveal()));
     }
 
     protected override void OnExit(ExitEventArgs e)

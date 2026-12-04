@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using DockBar.Native;
@@ -109,6 +110,34 @@ public partial class MainWindow
             Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
     }
 
+    /// <summary>exe를 또 실행했을 때 독이 보이는 시간 (자동 숨김일 때, 마우스를 대지 않아도).</summary>
+    private static readonly TimeSpan RevealDuration = TimeSpan.FromSeconds(2.5);
+
+    /// <summary>
+    /// 기존 독을 앞으로 불러낸다 (중복 실행 시). 숨어 있으면 나타나고, 맨 위로 올라오고,
+    /// 테두리를 한 번 반짝여 어디 있는지 알려 준다.
+    /// </summary>
+    public void Reveal()
+    {
+        ShowDock();
+        EnsureTopmost();
+        // 자동 숨김이면 RevealDuration 동안은 마우스가 없어도 보이게 ("벗어난 시각"을 미래로 잡는다)
+        _leftAt = DateTime.Now + RevealDuration - TimeSpan.FromMilliseconds(_config.HideDelayMs);
+        FlashBorder();
+    }
+
+    private void FlashBorder()
+    {
+        var color = Color.FromArgb(0xFF, 0x4C, 0x9A, 0xFF);
+        var brush = new SolidColorBrush(color);
+        DockBorder.BorderBrush = brush;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(
+            Color.FromArgb(0, color.R, color.G, color.B), new Duration(TimeSpan.FromSeconds(1.5)))
+        {
+            BeginTime = TimeSpan.FromSeconds(0.4),
+        });
+    }
+
     private void ShowDock()
     {
         _enteredAt = null;
@@ -118,6 +147,7 @@ public partial class MainWindow
 
         SetClickThrough(false);
         EnsureTopmost();
+        RefreshRunning(); // 숨어 있는 동안은 확인을 쉬었으므로 나타나는 순간 바로 갱신
         BeginAnimation(OpacityProperty, new DoubleAnimation(1, FadeDuration));
     }
 

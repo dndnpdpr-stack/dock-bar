@@ -34,6 +34,7 @@ public partial class MainWindow : Window
         InitPlacement();
         InitDragDrop();
         InitReorder();
+        InitRunningIndicator();
     }
 
     /// <summary>설정 전체(위치·투명도·아이콘·자동 숨김)를 적용한다. 설정이 바뀔 때마다 호출.</summary>
@@ -50,6 +51,7 @@ public partial class MainWindow : Window
         ItemsPanel.Orientation = IsVertical ? Orientation.Vertical : Orientation.Horizontal;
         DockBorder.Padding = IsVertical ? new Thickness(4, 6, 4, 6) : new Thickness(6, 4, 6, 4);
 
+        _runningTracker.ClearCache(); // 바로가기 대상 등이 바뀌었을 수 있으므로 다시 해석
         RenderItems();
         PositionDock();
         ApplyAutoHide();
@@ -70,6 +72,7 @@ public partial class MainWindow : Window
     private void RenderItems()
     {
         ItemsPanel.Children.Clear();
+        _runningDots.Clear();
 
         if (_config.Items.Count == 0)
         {
@@ -92,6 +95,8 @@ public partial class MainWindow : Window
             ItemsPanel.Children.Add(item.Separator
                 ? CreateSeparator(item, _config.IconSize)
                 : CreateButton(item, _config.IconSize, pixelSize));
+
+        RefreshRunning(); // 새로 만든 아이콘의 실행 중 점을 바로 채운다
     }
 
     /// <summary>
@@ -148,9 +153,14 @@ public partial class MainWindow : Window
             };
         }
 
+        // 아이콘 + 실행 중 점(아이콘 아래)을 겹쳐 놓는다
+        var stack = new Grid();
+        stack.Children.Add(content);
+        stack.Children.Add(CreateRunningDot(item));
+
         var button = new Button
         {
-            Content = content,
+            Content = stack,
             ToolTip = name,
             Style = (Style)FindResource("DockButton"),
             Margin = IsVertical ? new Thickness(0, 3, 0, 3) : new Thickness(3, 0, 3, 0),
